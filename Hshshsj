@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solana Miner</title>
+    <script src="https://unpkg.com/@solana/web3.js@latest/lib/index.iife.js"></script>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #0f0f1a;
+            color: #fff;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            text-align: center;
+        }
+        .container {
+            background-color: #1a1a2e;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        h1 {
+            color: #00ffbd;
+            margin-bottom: 30px;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+        }
+        .stat-box {
+            background-color: #252547;
+            padding: 15px;
+            border-radius: 10px;
+            width: 45%;
+        }
+        button {
+            background-color: #00ffbd;
+            color: #0f0f1a;
+            border: none;
+            padding: 12px 25px;
+            margin: 10px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        button:hover {
+            background-color: #00e0a8;
+            transform: scale(1.05);
+        }
+        button:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+        }
+        .miner-shop {
+            margin-top: 30px;
+            background-color: #252547;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        .miner-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin: 10px 0;
+            background-color: #1a1a2e;
+            border-radius: 8px;
+        }
+        #walletButton {
+            background-color: #9945FF;
+            color: white;
+            margin-bottom: 20px;
+        }
+        #walletButton:hover {
+            background-color: #7d36d4;
+        }
+        .hidden {
+            display: none;
+        }
+        #notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #00ffbd;
+            color: #0f0f1a;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚡ Solana Miner</h1>
+        
+        <button id="walletButton">Connect Wallet</button>
+        <div id="walletAddress" class="hidden"></div>
+        
+        <div class="stats">
+            <div class="stat-box">
+                <h3>Your Balance</h3>
+                <p id="balance">0 SOL</p>
+            </div>
+            <div class="stat-box">
+                <h3>Your Miners</h3>
+                <p id="minerCount">0</p>
+            </div>
+        </div>
+        
+        <button id="mineButton">Mine SOL (0.1 SOL)</button>
+        <p id="miningRate">Mining Rate: 0 SOL/sec</p>
+        
+        <div class="miner-shop">
+            <h2>Miner Shop</h2>
+            <div class="miner-item">
+                <div>
+                    <h3>Basic Miner</h3>
+                    <p>Produces 0.01 SOL/sec</p>
+                </div>
+                <button id="buyBasicMiner" class="buy-button" data-cost="1" data-power="0.01">Buy (1 SOL)</button>
+            </div>
+            <div class="miner-item">
+                <div>
+                    <h3>Advanced Miner</h3>
+                    <p>Produces 0.05 SOL/sec</p>
+                </div>
+                <button id="buyAdvancedMiner" class="buy-button" data-cost="5" data-power="0.05">Buy (5 SOL)</button>
+            </div>
+            <div class="miner-item">
+                <div>
+                    <h3>Pro Miner</h3>
+                    <p>Produces 0.2 SOL/sec</p>
+                </div>
+                <button id="buyProMiner" class="buy-button" data-cost="20" data-power="0.2">Buy (20 SOL)</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="notification"></div>
+
+    <script>
+        // Game State
+        let gameState = {
+            balance: 0,
+            miners: [],
+            miningRate: 0,
+            walletConnected: false,
+            walletAddress: null
+        };
+
+        // DOM Elements
+        const walletButton = document.getElementById('walletButton');
+        const walletAddress = document.getElementById('walletAddress');
+        const mineButton = document.getElementById('mineButton');
+        const balanceDisplay = document.getElementById('balance');
+        const minerCountDisplay = document.getElementById('minerCount');
+        const miningRateDisplay = document.getElementById('miningRate');
+        const buyButtons = document.querySelectorAll('.buy-button');
+        const notification = document.getElementById('notification');
+
+        // Initialize Phantom Wallet
+        async function connectWallet() {
+            if (window.solana && window.solana.isPhantom) {
+                try {
+                    const response = await window.solana.connect();
+                    gameState.walletAddress = response.publicKey.toString();
+                    gameState.walletConnected = true;
+                    
+                    walletButton.textContent = 'Connected';
+                    walletAddress.textContent = `Address: ${gameState.walletAddress.slice(0, 4)}...${gameState.walletAddress.slice(-4)}`;
+                    walletAddress.classList.remove('hidden');
+                    
+                    showNotification('Wallet connected successfully!');
+                    
+                    // Initialize game with some starting balance (in a real app, fetch from blockchain)
+                    gameState.balance = 5;
+                    updateDisplay();
+                } catch (err) {
+                    console.error('Connection error:', err);
+                    showNotification('Wallet connection failed');
+                }
+            } else {
+                showNotification('Phantom wallet not detected!');
+                window.open('https://phantom.app/', '_blank');
+            }
+        }
+
+        // Mining function
+        function mine() {
+            if (!gameState.walletConnected) {
+                showNotification('Please connect your wallet first');
+                return;
+            }
+            
+            gameState.balance += 0.1;
+            updateDisplay();
+            showNotification('Mined 0.1 SOL!');
+        }
+
+        // Buy miner function
+        function buyMiner(cost, power) {
+            if (!gameState.walletConnected) {
+                showNotification('Please connect your wallet first');
+                return;
+            }
+            
+            if (gameState.balance >= cost) {
+                gameState.balance -= cost;
+                gameState.miners.push({ power });
+                gameState.miningRate += power;
+                updateDisplay();
+                showNotification(`Purchased miner! Now producing ${power} SOL/sec`);
+            } else {
+                showNotification('Not enough SOL to buy this miner');
+            }
+        }
+
+        // Update all displays
+        function updateDisplay() {
+            balanceDisplay.textContent = `${gameState.balance.toFixed(2)} SOL`;
+            minerCountDisplay.textContent = gameState.miners.length;
+            miningRateDisplay.textContent = `Mining Rate: ${gameState.miningRate.toFixed(2)} SOL/sec`;
+            
+            // Enable/disable buttons based on balance
+            buyButtons.forEach(button => {
+                const cost = parseFloat(button.dataset.cost);
+                button.disabled = gameState.balance < cost;
+            });
+        }
+
+        // Show notification
+        function showNotification(message) {
+            notification.textContent = message;
+            notification.style.display = 'block';
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+
+        // Passive income
+        setInterval(() => {
+            if (gameState.walletConnected && gameState.miningRate > 0) {
+                gameState.balance += gameState.miningRate / 10;
+                updateDisplay();
+            }
+        }, 100);
+
+        // Event Listeners
+        walletButton.addEventListener('click', connectWallet);
+        mineButton.addEventListener('click', mine);
+        
+        buyButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const cost = parseFloat(button.dataset.cost);
+                const power = parseFloat(button.dataset.power);
+                buyMiner(cost, power);
+            });
+        });
+
+        // Check if Phantom is installed
+        if (window.solana && window.solana.isPhantom) {
+            walletButton.textContent = 'Connect Phantom Wallet';
+        } else {
+            walletButton.textContent = 'Install Phantom Wallet';
+            walletButton.addEventListener('click', () => {
+                window.open('https://phantom.app/', '_blank');
+            });
+        }
+    </script>
+</body>
+</html>
